@@ -2,6 +2,7 @@ package com.example.connex_jetpack.ui.components
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Tune
@@ -38,6 +39,14 @@ fun BottomBar(navController: NavController, isEmpresa: Boolean = isEmpresaGlobal
                 }
             )
         }
+
+        // 🔹 Botón MATCHES
+        NavigationBarItem(
+            icon = { Icon(Icons.Default.Favorite, contentDescription = "Matches") },
+            label = { Text("Matches") },
+            selected = false,
+            onClick = { navController.navigate("matches") }
+        )
 
         // 🔹 Botón FILTROS (para ambos tipos)
         NavigationBarItem(

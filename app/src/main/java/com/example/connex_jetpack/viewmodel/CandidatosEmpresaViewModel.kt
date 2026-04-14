@@ -43,7 +43,8 @@ class CandidatosEmpresaViewModel : ViewModel() {
                 val candidatos = mutableListOf<Map<String, Any>>()
 
                 for (trabajador in result) {
-                    val trab = trabajador.data
+                    val trab = trabajador.data.toMutableMap()
+                    trab["_trabajadorId"] = trabajador.id
                     if (
                         (sector == null || trab["sector"] == sector) &&
                         (modalidad == null || trab["modalidad"] == modalidad) &&

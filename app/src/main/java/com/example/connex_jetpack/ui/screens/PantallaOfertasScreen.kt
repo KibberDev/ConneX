@@ -2,13 +2,11 @@ package com.example.connex_jetpack.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -27,6 +25,32 @@ fun PantallaOfertasScreen(
 
     LaunchedEffect(uid) {
         uid?.let { viewModel.cargarOfertas(it) }
+    }
+
+    // Diálogo de match
+    if (uiState.matchReciente) {
+        AlertDialog(
+            onDismissRequest = { viewModel.onMatchVisto() },
+            title = {
+                Text("¡Es un Match!", fontWeight = FontWeight.Bold, color = Color(0xFF1B396A))
+            },
+            text = {
+                Text("La empresa también está interesada en ti. Revisa tus matches.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.onMatchVisto()
+                    navController.navigate("matches")
+                }) {
+                    Text("Ver matches", color = Color(0xFF1B396A))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.onMatchVisto() }) {
+                    Text("Seguir buscando")
+                }
+            }
+        )
     }
 
     Scaffold(

@@ -6,6 +6,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.example.connex_jetpack.ui.components.OfertaCard
 import com.example.connex_jetpack.ui.screens.*
+import com.example.connex_jetpack.ui.screens.MatchesScreen
 import com.example.connex_jetpack.ui.theme.*
 
 @Composable
@@ -32,6 +33,8 @@ fun NavGraph(navController: NavHostController) {
                 CardsFiltradasEmpresa(navController, it)
             }
         }
+
+        composable("matches") { MatchesScreen(navController) }
     }
 }
 

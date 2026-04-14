@@ -2,6 +2,7 @@ package com.example.connex_jetpack.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.connex_jetpack.repository.MatchRepository
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,6 +13,7 @@ import kotlinx.coroutines.tasks.await
 data class OfertasUiState(
     val ofertas: List<Map<String, Any>> = emptyList(),
     val isLoading: Boolean = true,
+    val matchReciente: Boolean = false,
     val error: String? = null
 )
 
@@ -28,6 +30,11 @@ class OfertasViewModel : ViewModel() {
                 val doc = db.collection("trabajadores").document(uid).get().await()
                 val filtros = doc.get("filtros") as? Map<String, Any>
 
+                // Cargar swipes ya realizados para excluirlos del deck
+                val swipesYaHechos = db.collection("trabajadores").document(uid)
+                    .collection("swipes").get().await()
+                    .documents.map { it.id }.toSet()
+
                 val empresas = db.collection("empresas").get().await()
                 val resultado = mutableListOf<Map<String, Any>>()
 
@@ -35,6 +42,9 @@ class OfertasViewModel : ViewModel() {
                     val ofertas = db.collection("empresas").document(empresa.id)
                         .collection("ofertas").get().await()
                     for (oferta in ofertas) {
+                        val swipeId = "${empresa.id}_${oferta.id}"
+                        if (swipeId in swipesYaHechos) continue  // ya swipeada, saltar
+
                         val datos = oferta.data.toMutableMap()
                         datos["_ofertaId"] = oferta.id
                         datos["_empresaId"] = empresa.id
@@ -53,14 +63,29 @@ class OfertasViewModel : ViewModel() {
     fun guardarSwipe(uid: String, oferta: Map<String, Any>, tipo: String) {
         val ofertaId = oferta["_ofertaId"] as? String ?: return
         val empresaId = oferta["_empresaId"] as? String ?: return
-        db.collection("trabajadores").document(uid)
-            .collection("swipes").document("${empresaId}_$ofertaId")
-            .set(mapOf(
-                "tipo" to tipo,
-                "empresaId" to empresaId,
-                "ofertaId" to ofertaId,
-                "timestamp" to System.currentTimeMillis()
-            ))
+        viewModelScope.launch {
+            try {
+                db.collection("trabajadores").document(uid)
+                    .collection("swipes").document("${empresaId}_$ofertaId")
+                    .set(mapOf(
+                        "tipo" to tipo,
+                        "empresaId" to empresaId,
+                        "ofertaId" to ofertaId,
+                        "timestamp" to System.currentTimeMillis()
+                    )).await()
+
+                if (tipo in listOf("like", "superlike")) {
+                    val esMatch = MatchRepository.crearMatchSiProcede(uid, empresaId, ofertaId)
+                    if (esMatch) _uiState.value = _uiState.value.copy(matchReciente = true)
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(error = e.message)
+            }
+        }
+    }
+
+    fun onMatchVisto() {
+        _uiState.value = _uiState.value.copy(matchReciente = false)
     }
 
     private fun coincideConFiltros(datos: Map<String, Any>, filtros: Map<String, Any>?): Boolean {
