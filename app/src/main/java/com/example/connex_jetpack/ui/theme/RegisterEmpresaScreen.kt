@@ -42,7 +42,8 @@ fun RegisterEmpresaScreen(navController: NavController) {
     var telefono by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var cif by remember { mutableStateOf("") }
-    var menuExpanded by remember { mutableStateOf(false) } //Menú desplegable -> PLEGADO
+    var errorInline by remember { mutableStateOf<String?>(null) }
+    var menuExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
 
@@ -140,67 +141,87 @@ fun RegisterEmpresaScreen(navController: NavController) {
 
                     Spacer(modifier = Modifier.height(20.dp))
 
+                    // Error inline bajo el botón
+                    errorInline?.let {
+                        Text(
+                            text = it,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                    }
+
                     Button(
                         onClick = {
+                            errorInline = null
                             val auth = FirebaseAuth.getInstance()
                             val db = FirebaseFirestore.getInstance()
 
                             // Validación de email
                             if (!android.util.Patterns.EMAIL_ADDRESS.matcher(correo).matches()) {
-                                Toast.makeText(context, "Correo no válido", Toast.LENGTH_SHORT).show()
+                                errorInline = "El correo electrónico no es válido"
+                                return@Button
+                            }
+
+                            // Validación de teléfono (9 dígitos, empieza por 6, 7 o 9)
+                            val telefonoLimpio = telefono.trim()
+                            if (!Regex("^[679]\\d{8}$").matches(telefonoLimpio)) {
+                                errorInline = "El teléfono debe tener 9 dígitos y empezar por 6, 7 o 9"
                                 return@Button
                             }
 
                             // Validación de contraseña
                             if (password.length < 6) {
-                                Toast.makeText(context, "La contraseña debe tener al menos 6 caracteres", Toast.LENGTH_SHORT).show()
+                                errorInline = "La contraseña debe tener al menos 6 caracteres"
                                 return@Button
                             }
 
-                            //Validación del CIF
+                            // Validación del CIF
                             val regexCIF = Regex("^[A-HJ-NP-SUVW]\\d{7}[0-9A-J]\$")
                             val cifLimpio = cif.trim().uppercase()
-                            if (!regexCIF.matches(cif)){
-                                Toast.makeText(context, "CIF no válido.", Toast.LENGTH_SHORT).show()
+                            if (!regexCIF.matches(cifLimpio)) {
+                                errorInline = "El CIF no tiene un formato válido (ej: B12345678)"
                                 return@Button
                             }
 
-                            //Verificar si el CIF ya existe en BBDD
-                            db.collection("empresas")
-                                .whereEqualTo("cif", cif)
-                                .get()
+                            // Verificar CIF duplicado ANTES de crear cuenta (fix del bug async)
+                            db.collection("empresas").whereEqualTo("cif", cifLimpio).get()
                                 .addOnSuccessListener { documents ->
                                     if (!documents.isEmpty) {
-                                        Toast.makeText(context, "Ya existe una empresa con ese CIF", Toast.LENGTH_SHORT).show()
+                                        errorInline = "Ya existe una empresa registrada con ese CIF"
                                         return@addOnSuccessListener
                                     }
-                                }
 
-                            // Crear cuenta en Firebase Auth
-                            auth.createUserWithEmailAndPassword(correo, password)
-                                .addOnSuccessListener { result ->
-                                    val uid = result.user?.uid ?: return@addOnSuccessListener
-
-                                    val empresaData = hashMapOf(
-                                        "nombre" to nombre,
-                                        "correo" to correo,
-                                        "teléfono" to telefono,
-                                        "cif" to cif,
-                                        "tipo" to "empresa"
-                                    )
-
-                                    db.collection("empresas").document(uid)
-                                        .set(empresaData)
-                                        .addOnSuccessListener {
-                                            Toast.makeText(context, "Registro completado", Toast.LENGTH_SHORT).show()
-                                            navController.navigate("registro_completado")
+                                    // Solo llegamos aquí si el CIF no existe → crear cuenta
+                                    auth.createUserWithEmailAndPassword(correo, password)
+                                        .addOnSuccessListener { result ->
+                                            val uid = result.user?.uid ?: return@addOnSuccessListener
+                                            val empresaData = hashMapOf(
+                                                "nombre" to nombre,
+                                                "correo" to correo,
+                                                "teléfono" to telefonoLimpio,
+                                                "cif" to cifLimpio,
+                                                "tipo" to "empresa"
+                                            )
+                                            db.collection("empresas").document(uid)
+                                                .set(empresaData)
+                                                .addOnSuccessListener {
+                                                    navController.navigate("registro_completado")
+                                                }
+                                                .addOnFailureListener { e ->
+                                                    errorInline = "Error al guardar los datos. Inténtalo de nuevo."
+                                                }
                                         }
                                         .addOnFailureListener { e ->
-                                            Toast.makeText(context, "Error al guardar en Firestore: ${e.message}", Toast.LENGTH_LONG).show()
+                                            errorInline = when {
+                                                e.message?.contains("email address is already in use") == true ->
+                                                    "Este correo ya está registrado"
+                                                else -> "Error al registrar: ${e.message}"
+                                            }
                                         }
                                 }
-                                .addOnFailureListener { e ->
-                                    Toast.makeText(context, "Error al registrar usuario: ${e.message}", Toast.LENGTH_LONG).show()
+                                .addOnFailureListener {
+                                    errorInline = "Error de conexión. Inténtalo de nuevo."
                                 }
                         },
                         enabled = formularioValido,

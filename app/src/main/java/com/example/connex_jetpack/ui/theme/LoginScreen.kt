@@ -67,6 +67,7 @@ fun LoginScreen(navController: NavController) {
 
     var emailManual by remember { mutableStateOf("") }
     var passwordManual by remember { mutableStateOf("") }
+    var loginError by remember { mutableStateOf<String?>(null) }
 
     Box(
         modifier = Modifier
@@ -179,14 +180,38 @@ fun LoginScreen(navController: NavController) {
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Error inline de login
+            loginError?.let {
+                Text(
+                    text = it,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
 
             Button(
                 onClick = {
+                    loginError = null
                     val auth = FirebaseAuth.getInstance()
                     val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
 
-                    auth.signInWithEmailAndPassword(emailManual, passwordManual)
+                    // Validar email antes de llamar a Firebase
+                    if (!android.util.Patterns.EMAIL_ADDRESS.matcher(emailManual.trim()).matches()) {
+                        loginError = "Introduce un correo electrónico válido"
+                        return@Button
+                    }
+                    if (passwordManual.isBlank()) {
+                        loginError = "La contraseña no puede estar vacía"
+                        return@Button
+                    }
+
+                    auth.signInWithEmailAndPassword(emailManual.trim(), passwordManual)
                         .addOnSuccessListener { authResult ->
                             val uid = authResult.user?.uid
                             if (uid != null) {
@@ -202,21 +227,29 @@ fun LoginScreen(navController: NavController) {
                                                         isEmpresaGlobal.value = true
                                                         navController.navigate("cards_empresa")
                                                     } else {
-                                                        Toast.makeText(context, "Tipo de usuario no encontrado", Toast.LENGTH_SHORT).show()
+                                                        loginError = "No se encontró el perfil de usuario"
                                                     }
                                                 }
-                                                .addOnFailureListener { e ->
-                                                    Toast.makeText(context, "Error buscando empresa: ${e.message}", Toast.LENGTH_SHORT).show()
+                                                .addOnFailureListener {
+                                                    loginError = "Error de conexión. Inténtalo de nuevo."
                                                 }
                                         }
                                     }
-                                    .addOnFailureListener { e ->
-                                        Toast.makeText(context, "Error buscando trabajador: ${e.message}", Toast.LENGTH_SHORT).show()
+                                    .addOnFailureListener {
+                                        loginError = "Error de conexión. Inténtalo de nuevo."
                                     }
                             }
                         }
                         .addOnFailureListener { e ->
-                            Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+                            loginError = when {
+                                e.message?.contains("no user record") == true ||
+                                e.message?.contains("password is invalid") == true ||
+                                e.message?.contains("INVALID_LOGIN_CREDENTIALS") == true ->
+                                    "Correo o contraseña incorrectos"
+                                e.message?.contains("network") == true ->
+                                    "Sin conexión. Comprueba tu internet."
+                                else -> "Error al iniciar sesión. Inténtalo de nuevo."
+                            }
                         }
                 },
                 modifier = Modifier

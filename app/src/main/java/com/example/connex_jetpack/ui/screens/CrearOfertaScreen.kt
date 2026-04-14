@@ -1,6 +1,5 @@
 package com.example.connex_jetpack.ui.screens
 
-import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -10,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.connex_jetpack.ui.components.BottomBar
 import com.example.connex_jetpack.ui.components.DesplegableContrato
@@ -17,163 +17,163 @@ import com.example.connex_jetpack.ui.components.DesplegableSector
 import com.example.connex_jetpack.ui.components.DesplegableUbicacion
 import com.example.connex_jetpack.ui.components.ModalidadSelector
 import com.example.connex_jetpack.ui.components.SalarioSlider
+import com.example.connex_jetpack.viewmodel.CrearOfertaViewModel
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
-
 
 @Composable
-fun CrearOferta(navController: NavController) {
-    Scaffold(
-        bottomBar = {
-            BottomBar(navController = navController, isEmpresa = true)
+fun CrearOferta(
+    navController: NavController,
+    viewModel: CrearOfertaViewModel = viewModel()
+) {
+    val uid = FirebaseAuth.getInstance().currentUser?.uid
+    val uiState by viewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Navegar tras publicar con éxito
+    LaunchedEffect(uiState.publicadaOk) {
+        if (uiState.publicadaOk) navController.navigate("oferta_publicada")
+    }
+
+    // Mostrar error general como Snackbar
+    LaunchedEffect(uiState.errorGeneral) {
+        uiState.errorGeneral?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.onErrorGeneralVisto()
         }
+    }
+
+    Scaffold(
+        bottomBar = { BottomBar(navController = navController, isEmpresa = true) },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
-
-        val uid = FirebaseAuth.getInstance().currentUser?.uid
-        val db = FirebaseFirestore.getInstance()
-        val maxChars = 300
-        val scrollState = rememberScrollState()
-
-        // 👉 Estados del formulario
-        var puesto by remember { mutableStateOf("") }
-        var sectorSeleccionado by remember { mutableStateOf("") }
-        var modalidadSeleccionada by remember { mutableStateOf("") }
-        var provinciaSeleccionada by remember { mutableStateOf("") }
-        var salarioSlider by remember { mutableStateOf(1000f) }
-        var contratoSeleccionado by remember { mutableStateOf("") }
-        var experiencia by remember { mutableStateOf("") }
-        var descripcion by remember { mutableStateOf("") }
-        var vacantes by remember { mutableStateOf("") }
-
-        // ✅ Contenido con scroll
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(scrollState)
+                .verticalScroll(rememberScrollState())
                 .background(Color(0xFFE3F2FD))
                 .padding(innerPadding)
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            Text(
+                "Crear nueva oferta",
+                style = MaterialTheme.typography.titleLarge,
+                color = Color(0xFF1B396A)
+            )
+
+            // Puesto
             OutlinedTextField(
-                value = puesto,
-                onValueChange = { puesto = it },
-                label = { Text("Puesto de trabajo") },
+                value = uiState.puesto,
+                onValueChange = { viewModel.onPuestoChange(it) },
+                label = { Text("Puesto de trabajo *") },
                 singleLine = true,
+                isError = uiState.errores.containsKey("puesto"),
+                supportingText = uiState.errores["puesto"]?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
                 colors = outlinedColors(),
                 modifier = Modifier.fillMaxWidth()
             )
 
+            // Sector
             DesplegableSector(
-                selectedSector = sectorSeleccionado,
-                onSectorSelected = { sectorSeleccionado = it }
+                selectedSector = uiState.sector,
+                onSectorSelected = { viewModel.onSectorChange(it) }
             )
+            uiState.errores["sector"]?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
 
+            // Modalidad
             ModalidadSelector(
-                selectedModalidad = modalidadSeleccionada,
-                onModalidadSelected = { modalidadSeleccionada = it }
+                selectedModalidad = uiState.modalidad,
+                onModalidadSelected = { viewModel.onModalidadChange(it) }
             )
+            uiState.errores["modalidad"]?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
 
+            // Provincia
             DesplegableUbicacion(
-                selectedProvincia = provinciaSeleccionada,
-                onSelectedProvincia = { provinciaSeleccionada = it }
+                selectedProvincia = uiState.provincia,
+                onSelectedProvincia = { viewModel.onProvinciaChange(it) }
             )
+            uiState.errores["provincia"]?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
 
+            // Salario
             SalarioSlider(
-                salario = salarioSlider,
-                onSalarioChanged = { salarioSlider = it }
+                salario = uiState.salario,
+                onSalarioChanged = { viewModel.onSalarioChange(it) }
             )
 
+            // Contrato
             DesplegableContrato(
-                selectedContrato = contratoSeleccionado,
-                onSelectedContrato = { contratoSeleccionado = it }
+                selectedContrato = uiState.contrato,
+                onSelectedContrato = { viewModel.onContratoChange(it) }
             )
+            uiState.errores["contrato"]?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
 
+            // Experiencia (opcional)
             OutlinedTextField(
-                value = experiencia,
-                onValueChange = { experiencia = it },
-                label = { Text("Experiencia") },
+                value = uiState.experiencia,
+                onValueChange = { viewModel.onExperienciaChange(it) },
+                label = { Text("Experiencia requerida") },
                 singleLine = true,
                 colors = outlinedColors(),
                 modifier = Modifier.fillMaxWidth()
             )
 
+            // Descripción
             OutlinedTextField(
-                value = descripcion,
-                onValueChange = {
-                    if (it.length <= maxChars) descripcion = it
-                },
-                label = { Text("Descripción") },
-                placeholder = { Text("Escribe una descripción del puesto") },
+                value = uiState.descripcion,
+                onValueChange = { viewModel.onDescripcionChange(it) },
+                label = { Text("Descripción del puesto") },
+                placeholder = { Text("Escribe una descripción") },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(160.dp),
                 maxLines = 6,
-                textStyle = LocalTextStyle.current.copy(color = Color.Black),
                 colors = outlinedColors()
             )
             Text(
-                text = "${descripcion.length} / $maxChars caracteres",
+                text = "${uiState.descripcion.length} / 300 caracteres",
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
                 color = Color.Gray
             )
 
+            // Vacantes
             OutlinedTextField(
-                value = vacantes,
-                onValueChange = { vacantes = it },
-                label = { Text("Vacantes") },
+                value = uiState.vacantes,
+                onValueChange = { viewModel.onVacantesChange(it) },
+                label = { Text("Número de vacantes *") },
                 singleLine = true,
+                isError = uiState.errores.containsKey("vacantes"),
+                supportingText = uiState.errores["vacantes"]?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
                 colors = outlinedColors(),
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // ✅ Botón de publicar oferta
+            // Botón publicar
             Button(
-                onClick = {
-                    val salarioFinal = salarioSlider.toInt().toString()
-
-                    val nuevaOferta = hashMapOf(
-                        "puesto" to puesto,
-                        "sector" to sectorSeleccionado,
-                        "modalidad" to modalidadSeleccionada,
-                        "provincia" to provinciaSeleccionada,
-                        "salario" to salarioFinal,
-                        "experiencia" to experiencia,
-                        "descripcion" to descripcion,
-                        "vacantes" to vacantes,
-                        "tipoContrato" to contratoSeleccionado
-                    )
-
-                    uid?.let {
-                        db.collection("empresas").document(it)
-                            .collection("ofertas")
-                            .add(nuevaOferta)
-                            .addOnSuccessListener {
-                                Log.d("CrearOferta", "Oferta publicada con éxito")
-                                navController.navigate("oferta_publicada")
-                            }
-                            .addOnFailureListener { e ->
-                                Log.e("CrearOferta", "Error al publicar: ${e.message}")
-                            }
-                    }
-                },
+                onClick = { uid?.let { viewModel.publicarOferta(it) } },
+                enabled = !uiState.isPublishing,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1B396A)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Publicar oferta", color = Color.White)
+                if (uiState.isPublishing) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("Publicar oferta", color = Color.White)
+                }
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
-
-@Composable
-fun outlinedColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = Color(0xFF1B396A),
-    unfocusedBorderColor = Color.Gray,
-    cursorColor = Color(0xFF1B396A),
-    focusedLabelColor = Color(0xFF1B396A),
-    unfocusedLabelColor = Color.Gray,
-    focusedTextColor = Color.Black,
-    unfocusedTextColor = Color.Black
-)

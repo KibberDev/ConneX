@@ -41,6 +41,7 @@ fun RegisterTrabajadorScreen(navController: NavController) {
     var correo by remember { mutableStateOf("") }
     var telefono by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var errorInline by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     // 🔹 Mapa de sectores con profesiones
     val sectores = mapOf(
@@ -335,20 +336,38 @@ fun RegisterTrabajadorScreen(navController: NavController) {
 
                     Spacer(modifier = Modifier.height(20.dp))
 
+                    // Error inline
+                    errorInline?.let {
+                        Text(
+                            text = it,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                    }
+
                     Button(
                         onClick = {
+                            errorInline = null
                             val auth = FirebaseAuth.getInstance()
                             val db = FirebaseFirestore.getInstance()
 
                             // Validación de email
                             if (!android.util.Patterns.EMAIL_ADDRESS.matcher(correo).matches()) {
-                                Toast.makeText(context, "Correo no válido", Toast.LENGTH_SHORT).show()
+                                errorInline = "El correo electrónico no es válido"
+                                return@Button
+                            }
+
+                            // Validación de teléfono
+                            val telefonoLimpio = telefono.trim()
+                            if (!Regex("^[679]\\d{8}$").matches(telefonoLimpio)) {
+                                errorInline = "El teléfono debe tener 9 dígitos y empezar por 6, 7 o 9"
                                 return@Button
                             }
 
                             // Validación de contraseña
                             if (password.length < 6) {
-                                Toast.makeText(context, "La contraseña debe tener al menos 6 caracteres", Toast.LENGTH_SHORT).show()
+                                errorInline = "La contraseña debe tener al menos 6 caracteres"
                                 return@Button
                             }
 
@@ -356,28 +375,29 @@ fun RegisterTrabajadorScreen(navController: NavController) {
                             auth.createUserWithEmailAndPassword(correo, password)
                                 .addOnSuccessListener { result ->
                                     val uid = result.user?.uid ?: return@addOnSuccessListener
-
                                     val trabajadorData = hashMapOf(
                                         "nombre" to nombre,
                                         "correo" to correo,
-                                        "teléfono" to telefono,
+                                        "teléfono" to telefonoLimpio,
                                         "sector" to sectorSeleccionado,
                                         "profesión" to profesionSeleccionada,
                                         "tipo" to "trabajador"
                                     )
-
                                     db.collection("trabajadores").document(uid)
                                         .set(trabajadorData)
                                         .addOnSuccessListener {
-                                            Toast.makeText(context, "Registro completado", Toast.LENGTH_SHORT).show()
                                             navController.navigate("registro_completado")
                                         }
-                                        .addOnFailureListener { e ->
-                                            Toast.makeText(context, "Error al guardar en Firestore: ${e.message}", Toast.LENGTH_LONG).show()
+                                        .addOnFailureListener {
+                                            errorInline = "Error al guardar los datos. Inténtalo de nuevo."
                                         }
                                 }
                                 .addOnFailureListener { e ->
-                                    Toast.makeText(context, "Error al registrar usuario: ${e.message}", Toast.LENGTH_LONG).show()
+                                    errorInline = when {
+                                        e.message?.contains("email address is already in use") == true ->
+                                            "Este correo ya está registrado"
+                                        else -> "Error al registrar: ${e.message}"
+                                    }
                                 }
                         },
                         enabled = formularioValido,
