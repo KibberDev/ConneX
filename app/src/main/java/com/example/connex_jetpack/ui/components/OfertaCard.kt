@@ -15,17 +15,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.connex_jetpack.R
 import kotlinx.coroutines.launch
 
                 //CARD DONDE SE VE LA OFERTA DE LA EMPRESA (SOLO DEBEN VERLA LOS TRABAJADORES)
 @Composable
 fun OfertaCard(
-    imagenEmpresa: Int,
+    imagenEmpresa: Int = R.drawable.logo_barpin,
+    fotoUrl: String? = null,
     puesto: String,
     distanciaKm: String,
     onVerMas: () -> Unit,
@@ -97,11 +100,22 @@ fun OfertaCard(
                                     colors = CardDefaults.cardColors(containerColor = Color.White)
                                 ) {
                                     Box(modifier = Modifier.fillMaxSize()) {
-                                        Image(
-                                            painter = painterResource(id = imagenEmpresa),
-                                            contentDescription = "Imagen empresa",
-                                            modifier = Modifier.fillMaxSize()
-                                        )
+                                        if (!fotoUrl.isNullOrBlank()) {
+                                            AsyncImage(
+                                                model = fotoUrl,
+                                                contentDescription = "Logo empresa",
+                                                contentScale = ContentScale.Crop,
+                                                placeholder = painterResource(id = imagenEmpresa),
+                                                error = painterResource(id = imagenEmpresa),
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        } else {
+                                            Image(
+                                                painter = painterResource(id = imagenEmpresa),
+                                                contentDescription = "Imagen empresa",
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()

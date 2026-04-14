@@ -1,6 +1,5 @@
 package com.example.connex_jetpack.ui.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,15 +10,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.connex_jetpack.R
 
 //CARD DONDE SE VE AL TRABAJADOR (SOLO DEBE VERLAS LAS EMPRESAS)
 @Composable
 fun TrabajadorCard(
-    fotoTrabajador: Int,
+    fotoTrabajador: Int = R.drawable.logo_barpin,
+    fotoUrl: String? = null,
     profesion: String,
     distanciaKm: String,
     onVerMas: () -> Unit,
@@ -37,7 +39,7 @@ fun TrabajadorCard(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f) // ocupa espacio disponible sin desbordar
+                .weight(1f)
         ) {
             val maxCardHeight = maxHeight * 0.9f
 
@@ -56,14 +58,30 @@ fun TrabajadorCard(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Image(
-                        painter = painterResource(id = fotoTrabajador),
-                        contentDescription = "Foto del trabajador",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1.5f) // más flexible que height fija
-                            .clip(RoundedCornerShape(16.dp))
-                    )
+                    // Foto real via URL o fallback al drawable
+                    if (!fotoUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = fotoUrl,
+                            contentDescription = "Foto del trabajador",
+                            contentScale = ContentScale.Crop,
+                            placeholder = painterResource(id = fotoTrabajador),
+                            error = painterResource(id = fotoTrabajador),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1.5f)
+                                .clip(RoundedCornerShape(16.dp))
+                        )
+                    } else {
+                        androidx.compose.foundation.Image(
+                            painter = painterResource(id = fotoTrabajador),
+                            contentDescription = "Foto del trabajador",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1.5f)
+                                .clip(RoundedCornerShape(16.dp))
+                        )
+                    }
 
                     Column(modifier = Modifier.padding(top = 8.dp)) {
                         Text(
@@ -73,7 +91,7 @@ fun TrabajadorCard(
                             color = Color(0xFF1B396A)
                         )
                         Text(
-                            text = "A $distanciaKm de ti",
+                            text = "📍 $distanciaKm",
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.Gray
                         )

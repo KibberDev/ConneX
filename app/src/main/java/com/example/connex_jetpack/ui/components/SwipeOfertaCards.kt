@@ -52,9 +52,9 @@ fun SwipeOfertaCards(
             .padding(16.dp)
     ) {
         OfertaCard(
-            imagenEmpresa = R.drawable.logo_barpin,
+            fotoUrl = oferta["_empresaFoto"] as? String,
             puesto = oferta["puesto"] as? String ?: "Sin título",
-            distanciaKm = "3.2 km", // cambiar por GPS real
+            distanciaKm = oferta["_empresaNombre"] as? String ?: "Empresa",
             onVerMas = { onVerMas(oferta) },
             onLike = {
                 scope.launch {

@@ -34,7 +34,7 @@ fun SwipeTrabajadorCards(
     val candidato = listaCandidatos[currentIndex]
 
     TrabajadorCard(
-        fotoTrabajador = R.drawable.logo_barpin,
+        fotoUrl = candidato["fotoPerfil"] as? String,
         profesion = candidato["profesion"] as? String
             ?: candidato["sector"] as? String
             ?: "Sin profesión especificada",

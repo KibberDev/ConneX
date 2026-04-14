@@ -48,6 +48,8 @@ class OfertasViewModel : ViewModel() {
                         val datos = oferta.data.toMutableMap()
                         datos["_ofertaId"] = oferta.id
                         datos["_empresaId"] = empresa.id
+                        datos["_empresaFoto"] = empresa.getString("fotoPerfil") ?: ""
+                        datos["_empresaNombre"] = empresa.getString("nombre") ?: ""
                         if (coincideConFiltros(datos, filtros)) {
                             resultado.add(datos)
                         }
