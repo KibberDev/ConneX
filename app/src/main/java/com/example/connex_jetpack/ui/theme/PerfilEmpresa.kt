@@ -100,33 +100,37 @@ fun ProfileEmpresa(
             // ── Foto de empresa ──────────────────────────────────────────
             item {
                 Box(
-                    modifier = Modifier
-                        .size(120.dp)
-                        .clip(CircleShape)
-                        .background(Color.LightGray)
-                        .align(Alignment.CenterHorizontally),
+                    modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (!uiState.fotoPerfilUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = uiState.fotoPerfilUrl,
-                            contentDescription = "Logo empresa",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize().clip(CircleShape)
-                        )
-                    }
-                    if (uiState.isUploading) {
-                        CircularProgressIndicator(modifier = Modifier.size(36.dp), color = Color(0xFF1B396A))
-                    } else {
-                        IconButton(
-                            onClick = { fotoLauncher.launch("image/*") },
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(Color.White, CircleShape)
-                                .border(1.dp, Color.Gray, CircleShape)
-                                .align(Alignment.BottomEnd)
-                        ) {
-                            Icon(Icons.Default.PhotoCamera, contentDescription = "Cambiar foto", tint = Color(0xFF1B396A), modifier = Modifier.size(22.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(120.dp)
+                            .clip(CircleShape)
+                            .background(Color.LightGray),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (!uiState.fotoPerfilUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = uiState.fotoPerfilUrl,
+                                contentDescription = "Logo empresa",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().clip(CircleShape)
+                            )
+                        }
+                        if (uiState.isUploading) {
+                            CircularProgressIndicator(modifier = Modifier.size(36.dp), color = Color(0xFF1B396A))
+                        } else {
+                            IconButton(
+                                onClick = { fotoLauncher.launch("image/*") },
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(Color.White, CircleShape)
+                                    .border(1.dp, Color.Gray, CircleShape)
+                                    .align(Alignment.BottomEnd)
+                            ) {
+                                Icon(Icons.Default.PhotoCamera, contentDescription = "Cambiar foto", tint = Color(0xFF1B396A), modifier = Modifier.size(22.dp))
+                            }
                         }
                     }
                 }
