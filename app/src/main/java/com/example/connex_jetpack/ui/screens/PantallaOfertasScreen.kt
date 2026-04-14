@@ -4,91 +4,29 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.example.connex_jetpack.R
 import com.example.connex_jetpack.ui.components.BottomBar
-import com.example.connex_jetpack.ui.components.OfertaCard
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import com.example.connex_jetpack.ui.components.SwipeOfertaCards
+import com.example.connex_jetpack.viewmodel.OfertasViewModel
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
 
-
-//PANTALLA DONDE SALEN LAS CARDS QUE VE EL TRABAJADOR
 @Composable
-fun PantallaOfertasScreen(navController: NavController) {
-    val db = FirebaseFirestore.getInstance()
+fun PantallaOfertasScreen(
+    navController: NavController,
+    viewModel: OfertasViewModel = viewModel()
+) {
     val uid = FirebaseAuth.getInstance().currentUser?.uid
-    val listaOfertasFiltradas = remember { mutableStateListOf<Map<String, Any>>() }
-    val filtrosUsuario = remember { mutableStateOf<Map<String, Any>?>(null) }
+    val uiState by viewModel.uiState.collectAsState()
 
     LaunchedEffect(uid) {
-        uid?.let {
-            // 🔹 Primero obtenemos los filtros del trabajador
-            db.collection("trabajadores").document(it).get()
-                .addOnSuccessListener { doc ->
-                    val filtros = doc.get("filtros") as? Map<String, Any>
-                    filtrosUsuario.value = filtros
-
-                    // 🔹 Luego traemos todas las ofertas de todas las empresas
-                    db.collection("empresas").get().addOnSuccessListener { empresas ->
-                        listaOfertasFiltradas.clear()
-                        for (empresaDoc in empresas) {
-                            val empresaId = empresaDoc.id
-                            db.collection("empresas").document(empresaId).collection("ofertas")
-                                .get()
-                                .addOnSuccessListener { ofertas ->
-                                    for (oferta in ofertas) {
-                                        val datos = oferta.data.toMutableMap()
-                                        datos["_ofertaId"] = oferta.id
-                                        datos["_empresaId"] = empresaId
-
-                                        // ✅ Aplica los filtros:
-                                        val coincide = filtros?.let {
-                                            val sectorOk =
-                                                it["sector"] == "" || it["sector"] == datos["sector"]
-                                            val contratoOk =
-                                                it["contrato"] == "" || it["contrato"] == datos["tipoContrato"]
-                                            val modalidadOk =
-                                                it["modalidad"] == "" || it["modalidad"] == datos["modalidad"]
-                                            val provinciaOk =
-                                                it["provincia"] == "" || it["provincia"] == datos["provincia"]
-
-                                            val salarioFiltro =
-                                                (it["salario"] as? Long)?.toInt() ?: 0
-                                            val salarioOferta =
-                                                when (val valor = datos["salario"]) {
-                                                    is String -> valor.toIntOrNull()
-                                                    is Long -> valor.toInt()
-                                                    is Int -> valor
-                                                    else -> null
-                                                }
-
-                                            val salarioOk =
-                                                salarioOferta?.let { s -> s >= salarioFiltro }
-                                                    ?: true
-
-                                            sectorOk && contratoOk && modalidadOk && provinciaOk && salarioOk
-                                        } ?: true
-
-                                        if (coincide) {
-                                            listaOfertasFiltradas.add(datos)
-                                        }
-                                    }
-                                }
-                        }
-                    }
-                }
-        }
+        uid?.let { viewModel.cargarOfertas(it) }
     }
 
     Scaffold(
@@ -101,73 +39,35 @@ fun PantallaOfertasScreen(navController: NavController) {
                 .padding(innerPadding)
                 .padding(16.dp)
         ) {
-            if (listaOfertasFiltradas.isEmpty()) {
-                if (filtrosUsuario.value != null) {
-                    // Ya cargó pero no hay ofertas que cumplan los filtros
+            when {
+                uiState.isLoading -> {
+                    CircularProgressIndicator(color = Color.White)
+                }
+                uiState.error != null -> {
+                    Text(
+                        text = "Error al cargar ofertas. Inténtalo de nuevo.",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
+                uiState.ofertas.isEmpty() -> {
                     Text(
                         text = "No se han encontrado ofertas que coincidan con tus filtros.",
                         color = Color.White,
                         modifier = Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.bodyLarge
                     )
-                } else {
-                    // Aún está cargando
-                    CircularProgressIndicator(color = Color.White)
                 }
-            } else {
-                val oferta = listaOfertasFiltradas.firstOrNull()
-                oferta?.let {
+                else -> {
                     SwipeOfertaCards(
-                        listaOfertas = listaOfertasFiltradas,
-                        onLike = { oferta ->
-                            val ofertaId = oferta["_ofertaId"] as? String ?: return@SwipeOfertaCards
-                            val empresaId = oferta["_empresaId"] as? String ?: return@SwipeOfertaCards
-                            uid?.let { userId ->
-                                db.collection("trabajadores").document(userId)
-                                    .collection("swipes").document("${empresaId}_$ofertaId")
-                                    .set(mapOf(
-                                        "tipo" to "like",
-                                        "empresaId" to empresaId,
-                                        "ofertaId" to ofertaId,
-                                        "timestamp" to System.currentTimeMillis()
-                                    ))
-                            }
-                        },
-                        onNope = { oferta ->
-                            val ofertaId = oferta["_ofertaId"] as? String ?: return@SwipeOfertaCards
-                            val empresaId = oferta["_empresaId"] as? String ?: return@SwipeOfertaCards
-                            uid?.let { userId ->
-                                db.collection("trabajadores").document(userId)
-                                    .collection("swipes").document("${empresaId}_$ofertaId")
-                                    .set(mapOf(
-                                        "tipo" to "nope",
-                                        "empresaId" to empresaId,
-                                        "ofertaId" to ofertaId,
-                                        "timestamp" to System.currentTimeMillis()
-                                    ))
-                            }
-                        },
-                        onSuperLike = { oferta ->
-                            val ofertaId = oferta["_ofertaId"] as? String ?: return@SwipeOfertaCards
-                            val empresaId = oferta["_empresaId"] as? String ?: return@SwipeOfertaCards
-                            uid?.let { userId ->
-                                db.collection("trabajadores").document(userId)
-                                    .collection("swipes").document("${empresaId}_$ofertaId")
-                                    .set(mapOf(
-                                        "tipo" to "superlike",
-                                        "empresaId" to empresaId,
-                                        "ofertaId" to ofertaId,
-                                        "timestamp" to System.currentTimeMillis()
-                                    ))
-                            }
-                        },
-                        onVerMas = { oferta ->
-                            // TODO: Navegar a pantalla con más información
-                        }
+                        listaOfertas = uiState.ofertas,
+                        onLike = { oferta -> uid?.let { viewModel.guardarSwipe(it, oferta, "like") } },
+                        onNope = { oferta -> uid?.let { viewModel.guardarSwipe(it, oferta, "nope") } },
+                        onSuperLike = { oferta -> uid?.let { viewModel.guardarSwipe(it, oferta, "superlike") } },
+                        onVerMas = { /* TODO: navegar a detalle de oferta */ }
                     )
                 }
             }
         }
     }
 }
-
