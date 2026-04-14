@@ -25,7 +25,7 @@ fun CardsFiltradasEmpresa(navController: NavController, idOferta: String) {
             .collection("ofertas").document(idOferta)
             .get()
             .addOnSuccessListener { doc ->
-                val filtros = doc.data ?: return@addOnSuccessListener
+                val filtros = doc.data ?: run { isLoading = false; return@addOnSuccessListener }
                 val sector = filtros["sector"] as? String
                 val modalidad = filtros["modalidad"] as? String
                 val contrato = filtros["tipoContrato"] as? String
@@ -47,7 +47,10 @@ fun CardsFiltradasEmpresa(navController: NavController, idOferta: String) {
                                 candidatos.add(trab)
                             }
                         }
-
+                        isLoading = false
+                    }
+                    .addOnFailureListener {
+                        isLoading = false
                     }
             }
     }

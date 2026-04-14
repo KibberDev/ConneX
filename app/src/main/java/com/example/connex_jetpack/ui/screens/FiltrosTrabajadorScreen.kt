@@ -18,6 +18,7 @@ import com.example.connex_jetpack.ui.components.DesplegableUbicacion
 import com.example.connex_jetpack.ui.components.ModalidadSelector
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import androidx.compose.ui.Alignment
 
 @Composable
 fun FiltrosTrabajadorScreen(navController: NavController) {
@@ -30,10 +31,38 @@ fun FiltrosTrabajadorScreen(navController: NavController) {
     var provincia by remember { mutableStateOf("") }
     var distanciaKm by remember { mutableStateOf(10f) }
     var salarioMin by remember { mutableStateOf(1000f) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(uid) {
+        db.collection("trabajadores").document(uid).get()
+            .addOnSuccessListener { doc ->
+                val filtros = doc.get("filtros") as? Map<*, *>
+                filtros?.let {
+                    sector = it["sector"] as? String ?: ""
+                    contrato = it["contrato"] as? String ?: ""
+                    modalidad = it["modalidad"] as? String ?: ""
+                    provincia = it["provincia"] as? String ?: ""
+                    distanciaKm = (it["distancia"] as? Long)?.toFloat() ?: 10f
+                    salarioMin = (it["salario"] as? Long)?.toFloat() ?: 1000f
+                }
+                isLoading = false
+            }
+            .addOnFailureListener { isLoading = false }
+    }
 
     Scaffold(
         bottomBar = { BottomBar(navController = navController, isEmpresa = false) }
     ) { innerPadding ->
+        if (isLoading) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = Color(0xFF1B396A))
+            }
+            return@Scaffold
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()

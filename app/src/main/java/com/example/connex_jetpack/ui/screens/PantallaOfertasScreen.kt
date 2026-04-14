@@ -48,7 +48,9 @@ fun PantallaOfertasScreen(navController: NavController) {
                                 .get()
                                 .addOnSuccessListener { ofertas ->
                                     for (oferta in ofertas) {
-                                        val datos = oferta.data
+                                        val datos = oferta.data.toMutableMap()
+                                        datos["_ofertaId"] = oferta.id
+                                        datos["_empresaId"] = empresaId
 
                                         // ✅ Aplica los filtros:
                                         val coincide = filtros?.let {
@@ -118,13 +120,46 @@ fun PantallaOfertasScreen(navController: NavController) {
                     SwipeOfertaCards(
                         listaOfertas = listaOfertasFiltradas,
                         onLike = { oferta ->
-                            // TODO: Guardar like en Firebase
+                            val ofertaId = oferta["_ofertaId"] as? String ?: return@SwipeOfertaCards
+                            val empresaId = oferta["_empresaId"] as? String ?: return@SwipeOfertaCards
+                            uid?.let { userId ->
+                                db.collection("trabajadores").document(userId)
+                                    .collection("swipes").document("${empresaId}_$ofertaId")
+                                    .set(mapOf(
+                                        "tipo" to "like",
+                                        "empresaId" to empresaId,
+                                        "ofertaId" to ofertaId,
+                                        "timestamp" to System.currentTimeMillis()
+                                    ))
+                            }
                         },
                         onNope = { oferta ->
-                            // TODO: Guardar dislike
+                            val ofertaId = oferta["_ofertaId"] as? String ?: return@SwipeOfertaCards
+                            val empresaId = oferta["_empresaId"] as? String ?: return@SwipeOfertaCards
+                            uid?.let { userId ->
+                                db.collection("trabajadores").document(userId)
+                                    .collection("swipes").document("${empresaId}_$ofertaId")
+                                    .set(mapOf(
+                                        "tipo" to "nope",
+                                        "empresaId" to empresaId,
+                                        "ofertaId" to ofertaId,
+                                        "timestamp" to System.currentTimeMillis()
+                                    ))
+                            }
                         },
                         onSuperLike = { oferta ->
-                            // TODO: Guardar superlike
+                            val ofertaId = oferta["_ofertaId"] as? String ?: return@SwipeOfertaCards
+                            val empresaId = oferta["_empresaId"] as? String ?: return@SwipeOfertaCards
+                            uid?.let { userId ->
+                                db.collection("trabajadores").document(userId)
+                                    .collection("swipes").document("${empresaId}_$ofertaId")
+                                    .set(mapOf(
+                                        "tipo" to "superlike",
+                                        "empresaId" to empresaId,
+                                        "ofertaId" to ofertaId,
+                                        "timestamp" to System.currentTimeMillis()
+                                    ))
+                            }
                         },
                         onVerMas = { oferta ->
                             // TODO: Navegar a pantalla con más información
